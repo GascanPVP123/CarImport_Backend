@@ -7,6 +7,7 @@ import com.sistemaGestion.api.exception.RecursoNoEncontradoException;
 import com.sistemaGestion.api.exception.ReglaNegocioException;
 import com.sistemaGestion.api.model.*;
 import com.sistemaGestion.api.repository.*;
+import com.sistemaGestion.api.security.UsuarioActual;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.transaction.annotation.Transactional;
@@ -27,7 +28,7 @@ public class ConsignacionController {
     private final ProductoRepository productoRepository;
     private final VentaConsignacionRepository ventaConsignacionRepository;
     private final DevolucionConsignacionRepository devolucionConsignacionRepository;
-    private final UsuarioRepository usuarioRepository;
+    private final UsuarioActual usuarioActual;
     private final CuentaCorrienteRepository cuentaCorrienteRepository;
 
     public ConsignacionController(
@@ -36,14 +37,14 @@ public class ConsignacionController {
             ProductoRepository productoRepository,
             VentaConsignacionRepository ventaConsignacionRepository,
             DevolucionConsignacionRepository devolucionConsignacionRepository,
-            UsuarioRepository usuarioRepository,
+            UsuarioActual usuarioActual,
             CuentaCorrienteRepository cuentaCorrienteRepository) {
         this.consignacionRepository = consignacionRepository;
         this.tiendaAliadaRepository = tiendaAliadaRepository;
         this.productoRepository = productoRepository;
         this.ventaConsignacionRepository = ventaConsignacionRepository;
         this.devolucionConsignacionRepository = devolucionConsignacionRepository;
-        this.usuarioRepository = usuarioRepository;
+        this.usuarioActual = usuarioActual;
         this.cuentaCorrienteRepository = cuentaCorrienteRepository;
     }
 
@@ -92,8 +93,7 @@ public class ConsignacionController {
         String numero = String.format("CONS-%06d", correlativo);
 
         // Obtener usuario
-        Usuario usuario = usuarioRepository.findById(1L)
-                .orElseThrow(() -> new RecursoNoEncontradoException("Usuario no encontrado"));
+        Usuario usuario = usuarioActual.obtener();
 
         // Crear consignación
         Consignacion consignacion = new Consignacion();
@@ -146,8 +146,7 @@ public class ConsignacionController {
                     " y no se pueden registrar ventas");
         }
 
-        Usuario usuario = usuarioRepository.findById(1L)
-                .orElseThrow(() -> new RecursoNoEncontradoException("Usuario no encontrado"));
+        Usuario usuario = usuarioActual.obtener();
 
         LocalDate fechaVenta = request.getFechaVenta() != null ? request.getFechaVenta() : LocalDate.now();
         BigDecimal comisionPorcentaje = request.getComisionPorcentaje() != null ?
@@ -261,8 +260,7 @@ public class ConsignacionController {
                     " y no se pueden registrar devoluciones");
         }
 
-        Usuario usuario = usuarioRepository.findById(1L)
-                .orElseThrow(() -> new RecursoNoEncontradoException("Usuario no encontrado"));
+        Usuario usuario = usuarioActual.obtener();
 
         LocalDate fechaDevolucion = request.getFechaDevolucion() != null ?
                 request.getFechaDevolucion() : LocalDate.now();

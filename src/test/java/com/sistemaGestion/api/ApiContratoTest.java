@@ -101,6 +101,36 @@ class ApiContratoTest {
     }
 
     @Test
+    void importadoraPutParcial() throws Exception {
+        String creada = mvc.perform(post("/api/importadoras").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"ruc\":\"20100000001\",\"razonSocial\":\"Imp SAC\",\"telefono\":\"999\"}"))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        String id = creada.replaceAll(".*\"id\":(\\d+).*", "$1");
+
+        // Solo cambia el teléfono; ruc y razonSocial se conservan
+        mvc.perform(put("/api/importadoras/" + id).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"telefono\":\"111\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.telefono").value("111"))
+                .andExpect(jsonPath("$.ruc").value("20100000001"))
+                .andExpect(jsonPath("$.razonSocial").value("Imp SAC"));
+
+        mvc.perform(put("/api/importadoras/" + id).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"razonSocial\":\"  \"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.campos.razonSocial").exists());
+    }
+
+    @Test
+    void escrituraSinSesionEs401() throws Exception {
+        mvc.perform(post("/api/cuentas-corrientes/movimientos").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"clienteId\":1,\"tipo\":\"DEBITO\",\"origen\":\"MANUAL\",\"monto\":10}"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.error").exists());
+    }
+
+    @Test
     void estadoCotizacionInvalidoEs400() throws Exception {
         mvc.perform(put("/api/cotizaciones/1/estado").param("estado", "INVENTADO"))
                 .andExpect(status().isBadRequest());

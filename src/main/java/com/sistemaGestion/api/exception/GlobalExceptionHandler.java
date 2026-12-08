@@ -32,6 +32,12 @@ public class GlobalExceptionHandler {
     /** Índice creado por docs/migrations/2026-11-25_01_pagos_recibos_voucher_unico.sql */
     private static final String INDICE_VOUCHER_UNICO = "ux_pagos_recibos_voucher";
 
+    /** Operación que requiere usuario autenticado (lanzada por UsuarioActual). */
+    @ExceptionHandler(NoAutenticadoException.class)
+    public ResponseEntity<Map<String, Object>> noAutenticado(NoAutenticadoException e) {
+        return error(HttpStatus.UNAUTHORIZED, e.getMessage());
+    }
+
     @ExceptionHandler(RecursoNoEncontradoException.class)
     public ResponseEntity<Map<String, Object>> noEncontrado(RecursoNoEncontradoException e) {
         return error(HttpStatus.NOT_FOUND, e.getMessage());

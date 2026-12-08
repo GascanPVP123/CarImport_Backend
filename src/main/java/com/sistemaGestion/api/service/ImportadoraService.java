@@ -2,6 +2,7 @@ package com.sistemaGestion.api.service;
 
 import com.sistemaGestion.api.dto.ImportadoraRequest;
 import com.sistemaGestion.api.dto.ImportadoraResponseDTO;
+import com.sistemaGestion.api.dto.ImportadoraUpdateRequest;
 import com.sistemaGestion.api.exception.ConflictoException;
 import com.sistemaGestion.api.exception.RecursoNoEncontradoException;
 import com.sistemaGestion.api.model.Importadora;
@@ -43,14 +44,29 @@ public class ImportadoraService {
         return ImportadoraResponseDTO.from(importadoraRepository.save(importadora));
     }
 
+    /** Actualización parcial: solo se modifican los campos presentes (no null) en la petición. */
     @Transactional
-    public ImportadoraResponseDTO actualizar(Long id, ImportadoraRequest request) {
+    public ImportadoraResponseDTO actualizar(Long id, ImportadoraUpdateRequest request) {
         Importadora importadora = buscar(id);
-        String ruc = request.ruc().trim();
-        if (importadoraRepository.existsByRucAndIdNot(ruc, id)) {
-            throw new ConflictoException("Ya existe una importadora con RUC " + ruc);
+        if (request.ruc() != null) {
+            String ruc = request.ruc().trim();
+            if (importadoraRepository.existsByRucAndIdNot(ruc, id)) {
+                throw new ConflictoException("El RUC '" + ruc + "' ya está registrado en otra importadora");
+            }
+            importadora.setRuc(ruc);
         }
-        aplicar(importadora, request, ruc);
+        if (request.razonSocial() != null) {
+            importadora.setRazonSocial(request.razonSocial().trim());
+        }
+        if (request.telefono() != null) {
+            importadora.setTelefono(request.telefono().trim());
+        }
+        if (request.direccion() != null) {
+            importadora.setDireccion(request.direccion().trim());
+        }
+        if (request.email() != null) {
+            importadora.setEmail(request.email().trim());
+        }
         return ImportadoraResponseDTO.from(importadoraRepository.save(importadora));
     }
 

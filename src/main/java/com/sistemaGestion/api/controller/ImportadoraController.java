@@ -2,6 +2,7 @@ package com.sistemaGestion.api.controller;
 
 import com.sistemaGestion.api.dto.ImportadoraRequest;
 import com.sistemaGestion.api.dto.ImportadoraResponseDTO;
+import com.sistemaGestion.api.dto.ImportadoraUpdateRequest;
 import com.sistemaGestion.api.service.ImportadoraService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -34,8 +35,10 @@ public class ImportadoraController {
         return ResponseEntity.status(HttpStatus.CREATED).body(importadoraService.crear(request));
     }
 
+    /** Actualización parcial: 404 si no existe, 400 si ruc/razonSocial se envían vacíos, 409 si el RUC ya existe. */
     @PutMapping("/{id}")
-    public ImportadoraResponseDTO actualizar(@PathVariable Long id, @Valid @RequestBody ImportadoraRequest request) {
+    public ImportadoraResponseDTO actualizar(@PathVariable Long id,
+                                             @Valid @RequestBody ImportadoraUpdateRequest request) {
         return importadoraService.actualizar(id, request);
     }
 
