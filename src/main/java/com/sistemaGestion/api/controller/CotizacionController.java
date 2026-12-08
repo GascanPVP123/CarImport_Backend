@@ -2,6 +2,7 @@ package com.sistemaGestion.api.controller;
 
 import com.sistemaGestion.api.dto.CotizacionRequest;
 import com.sistemaGestion.api.model.Cotizacion;
+import com.sistemaGestion.api.model.EstadoCotizacion;
 import com.sistemaGestion.api.service.CotizacionService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
@@ -32,18 +33,10 @@ public class CotizacionController {
     }
 
     @PostMapping
-    public ResponseEntity<?> crear(@RequestBody CotizacionRequest request) {
-        try {
-            // ✅ Obtener username del token JWT
-            Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-            String username = auth.getName();
-
-            Cotizacion cotizacion = cotizacionService.crear(request, username);
-            return ResponseEntity.ok(cotizacion);
-        } catch (Exception e) {
-            return ResponseEntity.status(500)
-                    .body(java.util.Map.of("error", e.getMessage()));
-        }
+    public ResponseEntity<Cotizacion> crear(@RequestBody CotizacionRequest request) {
+        // Username del token JWT
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        return ResponseEntity.ok(cotizacionService.crear(request, auth.getName()));
     }
 
     @PutMapping("/{id}")
@@ -52,7 +45,7 @@ public class CotizacionController {
     }
 
     @PutMapping("/{id}/estado")
-    public ResponseEntity<Cotizacion> cambiarEstado(@PathVariable Long id, @RequestParam String estado) {
+    public ResponseEntity<Cotizacion> cambiarEstado(@PathVariable Long id, @RequestParam EstadoCotizacion estado) {
         return ResponseEntity.ok(cotizacionService.cambiarEstado(id, estado));
     }
 

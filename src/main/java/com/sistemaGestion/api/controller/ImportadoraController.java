@@ -1,8 +1,11 @@
 package com.sistemaGestion.api.controller;
 
-import com.sistemaGestion.api.model.Importadora;
-import com.sistemaGestion.api.repository.ImportadoraRepository;
+import com.sistemaGestion.api.dto.ImportadoraRequest;
+import com.sistemaGestion.api.dto.ImportadoraResponseDTO;
+import com.sistemaGestion.api.service.ImportadoraService;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -14,23 +17,31 @@ import java.util.List;
 @RequiredArgsConstructor
 public class ImportadoraController {
 
-    private final ImportadoraRepository importadoraRepository;
+    private final ImportadoraService importadoraService;
 
     @GetMapping
-    public List<Importadora> listar() {
-        return importadoraRepository.findAll();
+    public List<ImportadoraResponseDTO> listar() {
+        return importadoraService.listar();
+    }
+
+    @GetMapping("/{id}")
+    public ImportadoraResponseDTO obtener(@PathVariable Long id) {
+        return importadoraService.obtener(id);
     }
 
     @PostMapping
-    public Importadora crear(@RequestBody Importadora importadora) {
-        return importadoraRepository.save(importadora);
+    public ResponseEntity<ImportadoraResponseDTO> crear(@Valid @RequestBody ImportadoraRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(importadoraService.crear(request));
     }
+
+    @PutMapping("/{id}")
+    public ImportadoraResponseDTO actualizar(@PathVariable Long id, @Valid @RequestBody ImportadoraRequest request) {
+        return importadoraService.actualizar(id, request);
+    }
+
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> eliminar(@PathVariable Long id) {
-        if (importadoraRepository.existsById(id)) {
-            importadoraRepository.deleteById(id);
-            return ResponseEntity.ok().build();
-        }
-        return ResponseEntity.notFound().build();
+        importadoraService.eliminar(id);
+        return ResponseEntity.ok().build();
     }
 }

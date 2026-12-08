@@ -1,60 +1,49 @@
 package com.sistemaGestion.api.controller;
 
-import com.sistemaGestion.api.model.Cliente;
-import com.sistemaGestion.api.repository.ClienteRepository;
+import com.sistemaGestion.api.dto.ClienteRequest;
+import com.sistemaGestion.api.dto.ClienteResponseDTO;
+import com.sistemaGestion.api.service.ClienteService;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.web.PageableDefault;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
-
-import java.util.List;
 
 @RestController
 @RequestMapping("/api/clientes")
 @CrossOrigin(origins = {"http://localhost:3000", "http://127.0.0.1:3000"})
+@RequiredArgsConstructor
 public class ClienteController {
 
-    private final ClienteRepository clienteRepository;
+    private final ClienteService clienteService;
 
-    public ClienteController(ClienteRepository clienteRepository) {
-        this.clienteRepository = clienteRepository;
-    }
-
+    /** GET /api/clientes?page=0&size=20&sort=nombre,asc */
     @GetMapping
-    public List<Cliente> listar() {
-        return clienteRepository.findAll();
+    public Page<ClienteResponseDTO> listar(@PageableDefault(size = 20, sort = "nombre") Pageable pageable) {
+        return clienteService.listar(pageable);
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<Cliente> obtener(@PathVariable Long id) {
-        return clienteRepository.findById(id)
-                .map(ResponseEntity::ok)
-                .orElse(ResponseEntity.notFound().build());
+    public ClienteResponseDTO obtener(@PathVariable Long id) {
+        return clienteService.obtener(id);
     }
 
     @PostMapping
-    public Cliente crear(@RequestBody Cliente cliente) {
-        return clienteRepository.save(cliente);
+    public ResponseEntity<ClienteResponseDTO> crear(@Valid @RequestBody ClienteRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(clienteService.crear(request));
     }
 
     @PutMapping("/{id}")
-    public ResponseEntity<Cliente> actualizar(@PathVariable Long id, @RequestBody Cliente detalles) {
-        return clienteRepository.findById(id)
-                .map(cliente -> {
-                    cliente.setNombre(detalles.getNombre());
-                    cliente.setDocumento(detalles.getDocumento());
-                    cliente.setDireccion(detalles.getDireccion());
-                    cliente.setTelefono(detalles.getTelefono());
-                    cliente.setEmail(detalles.getEmail());
-                    return ResponseEntity.ok(clienteRepository.save(cliente));
-                })
-                .orElse(ResponseEntity.notFound().build());
+    public ClienteResponseDTO actualizar(@PathVariable Long id, @Valid @RequestBody ClienteRequest request) {
+        return clienteService.actualizar(id, request);
     }
 
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> eliminar(@PathVariable Long id) {
-        if (clienteRepository.existsById(id)) {
-            clienteRepository.deleteById(id);
-            return ResponseEntity.ok().build();
-        }
-        return ResponseEntity.notFound().build();
+        clienteService.eliminar(id);
+        return ResponseEntity.ok().build();
     }
 }
