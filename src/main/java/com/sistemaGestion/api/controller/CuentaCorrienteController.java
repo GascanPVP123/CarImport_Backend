@@ -4,9 +4,10 @@ import com.sistemaGestion.api.dto.MovimientoRequest;
 import com.sistemaGestion.api.dto.MovimientoResponseDTO;
 import com.sistemaGestion.api.dto.ResumenCuentasDTO;
 import com.sistemaGestion.api.dto.SaldoTiendaDTO;
+import com.sistemaGestion.api.exception.RecursoNoEncontradoException;
+import com.sistemaGestion.api.exception.ReglaNegocioException;
 import com.sistemaGestion.api.model.*;
 import com.sistemaGestion.api.repository.*;
-import com.sistemaGestion.api.exception.NoAutenticadoException;
 import com.sistemaGestion.api.security.UsuarioActual;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -48,65 +49,30 @@ public class CuentaCorrienteController {
 
     @GetMapping("/saldos")
     public ResponseEntity<List<SaldoTiendaDTO>> obtenerSaldos() {
-        try {
-            List<VistaSaldoTienda> vistas = cuentaCorrienteRepository.findSaldosTiendas();
-            List<SaldoTiendaDTO> saldos = vistas.stream().map(v -> {
-                SaldoTiendaDTO dto = new SaldoTiendaDTO();
-                dto.setTiendaId(v.getTiendaId());
-                dto.setTiendaNombre(v.getTiendaNombre());
-                dto.setTelefono(v.getTelefono());
-                dto.setTotalDebe(v.getTotalDebe() != null ? v.getTotalDebe() : BigDecimal.ZERO);
-                dto.setTotalHaber(v.getTotalHaber() != null ? v.getTotalHaber() : BigDecimal.ZERO);
-                dto.setSaldoNeto(v.getSaldoNeto() != null ? v.getSaldoNeto() : BigDecimal.ZERO);
-                dto.setEstadoSaldo(v.getEstadoSaldo());
-                return dto;
-            }).collect(Collectors.toList());
-
-            return ResponseEntity.ok(saldos);
-        } catch (Exception e) {
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
-        }
+        List<SaldoTiendaDTO> saldos = cuentaCorrienteRepository.findSaldosTiendas().stream()
+                .map(CuentaCorrienteController::aSaldoDTO)
+                .collect(Collectors.toList());
+        return ResponseEntity.ok(saldos);
     }
 
     @GetMapping("/saldos/{tiendaId}")
-    public ResponseEntity<?> obtenerSaldoPorTienda(@PathVariable Long tiendaId) {
-        try {
-            VistaSaldoTienda v = cuentaCorrienteRepository.findSaldoByTiendaId(tiendaId);
-            if (v == null) {
-                return ResponseEntity.status(HttpStatus.NOT_FOUND)
-                        .body(Map.of("error", "Tienda no encontrada"));
-            }
-
-            SaldoTiendaDTO dto = new SaldoTiendaDTO();
-            dto.setTiendaId(v.getTiendaId());
-            dto.setTiendaNombre(v.getTiendaNombre());
-            dto.setTelefono(v.getTelefono());
-            dto.setTotalDebe(v.getTotalDebe() != null ? v.getTotalDebe() : BigDecimal.ZERO);
-            dto.setTotalHaber(v.getTotalHaber() != null ? v.getTotalHaber() : BigDecimal.ZERO);
-            dto.setSaldoNeto(v.getSaldoNeto() != null ? v.getSaldoNeto() : BigDecimal.ZERO);
-            dto.setEstadoSaldo(v.getEstadoSaldo());
-
-            return ResponseEntity.ok(dto);
-        } catch (Exception e) {
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                    .body(Map.of("error", e.getMessage()));
+    public ResponseEntity<SaldoTiendaDTO> obtenerSaldoPorTienda(@PathVariable Long tiendaId) {
+        VistaSaldoTienda v = cuentaCorrienteRepository.findSaldoByTiendaId(tiendaId);
+        if (v == null) {
+            throw new RecursoNoEncontradoException("Tienda no encontrada");
         }
+        return ResponseEntity.ok(aSaldoDTO(v));
     }
 
     @GetMapping("/resumen")
-    public ResponseEntity<?> obtenerResumen() {
-        try {
-            var resumen = cuentaCorrienteRepository.findResumenGeneral();
-            ResumenCuentasDTO dto = new ResumenCuentasDTO();
-            dto.setTotalDebe(resumen.getTotalDebe());
-            dto.setTotalHaber(resumen.getTotalHaber());
-            dto.setSaldoNeto(resumen.getSaldoNeto());
-            dto.setTotalTiendas(resumen.getTotalTiendas());
-            return ResponseEntity.ok(dto);
-        } catch (Exception e) {
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                    .body(Map.of("error", e.getMessage()));
-        }
+    public ResponseEntity<ResumenCuentasDTO> obtenerResumen() {
+        var resumen = cuentaCorrienteRepository.findResumenGeneral();
+        ResumenCuentasDTO dto = new ResumenCuentasDTO();
+        dto.setTotalDebe(resumen.getTotalDebe());
+        dto.setTotalHaber(resumen.getTotalHaber());
+        dto.setSaldoNeto(resumen.getSaldoNeto());
+        dto.setTotalTiendas(resumen.getTotalTiendas());
+        return ResponseEntity.ok(dto);
     }
 
     // ========== MOVIMIENTOS ==========
@@ -124,53 +90,64 @@ public class CuentaCorrienteController {
     }
 
     @PostMapping("/movimientos")
-    public ResponseEntity<?> crearMovimiento(@RequestBody MovimientoRequest request) {
+    public ResponseEntity<MovimientoResponseDTO> crearMovimiento(@RequestBody MovimientoRequest request) {
+        if (request.getTiendaId() == null && request.getClienteId() == null) {
+            throw new ReglaNegocioException("Debe indicar tiendaId o clienteId");
+        }
+
+        Usuario usuario = usuarioActual.obtener();
+
+        CuentaCorriente movimiento = new CuentaCorriente();
+        if (request.getTiendaId() != null) {
+            movimiento.setTienda(tiendaAliadaRepository.findById(request.getTiendaId())
+                    .orElseThrow(() -> new RecursoNoEncontradoException("Tienda no encontrada")));
+        }
+        if (request.getClienteId() != null) {
+            movimiento.setCliente(clienteRepository.findById(request.getClienteId())
+                    .orElseThrow(() -> new RecursoNoEncontradoException("Cliente no encontrado")));
+        }
+        if (request.getNotaVentaId() != null) {
+            movimiento.setNotaVenta(notaVentaRepository.getReferenceById(request.getNotaVentaId()));
+        }
+        if (request.getPedidoId() != null) {
+            movimiento.setPedido(pedidoRepository.getReferenceById(request.getPedidoId()));
+        }
+        movimiento.setTipo(enumValido(CuentaCorriente.Tipo.class, request.getTipo(), "tipo"));
+        movimiento.setOrigen(enumValido(CuentaCorriente.Origen.class, request.getOrigen(), "origen"));
+        movimiento.setConcepto(request.getConcepto());
+        movimiento.setMonto(request.getMonto());
+        movimiento.setFecha(request.getFecha() != null ? request.getFecha() : LocalDate.now());
+        movimiento.setFechaVencimiento(request.getFechaVencimiento());
+        movimiento.setReferencia(request.getReferencia());
+        movimiento.setDocumentoRef(request.getDocumentoRef());
+        movimiento.setObservaciones(request.getObservaciones());
+        movimiento.setUsuario(usuario);
+
+        CuentaCorriente guardado = cuentaCorrienteRepository.save(movimiento);
+        return ResponseEntity.status(HttpStatus.CREATED).body(MovimientoResponseDTO.from(guardado));
+    }
+
+    private static SaldoTiendaDTO aSaldoDTO(VistaSaldoTienda v) {
+        SaldoTiendaDTO dto = new SaldoTiendaDTO();
+        dto.setTiendaId(v.getTiendaId());
+        dto.setTiendaNombre(v.getTiendaNombre());
+        dto.setTelefono(v.getTelefono());
+        dto.setTotalDebe(v.getTotalDebe() != null ? v.getTotalDebe() : BigDecimal.ZERO);
+        dto.setTotalHaber(v.getTotalHaber() != null ? v.getTotalHaber() : BigDecimal.ZERO);
+        dto.setSaldoNeto(v.getSaldoNeto() != null ? v.getSaldoNeto() : BigDecimal.ZERO);
+        dto.setEstadoSaldo(v.getEstadoSaldo());
+        return dto;
+    }
+
+    private static <E extends Enum<E>> E enumValido(Class<E> tipo, String valor, String campo) {
+        if (valor == null) {
+            throw new ReglaNegocioException("'" + campo + "' es obligatorio");
+        }
         try {
-            if (request.getTiendaId() == null && request.getClienteId() == null) {
-                return ResponseEntity.badRequest()
-                        .body(Map.of("error", "Debe indicar tiendaId o clienteId"));
-            }
-
-            Usuario usuario = usuarioActual.obtener();
-
-            CuentaCorriente movimiento = new CuentaCorriente();
-            if (request.getTiendaId() != null) {
-                movimiento.setTienda(tiendaAliadaRepository.findById(request.getTiendaId())
-                        .orElseThrow(() -> new RuntimeException("Tienda no encontrada")));
-            }
-            if (request.getClienteId() != null) {
-                movimiento.setCliente(clienteRepository.findById(request.getClienteId())
-                        .orElseThrow(() -> new RuntimeException("Cliente no encontrado")));
-            }
-            if (request.getNotaVentaId() != null) {
-                movimiento.setNotaVenta(notaVentaRepository.getReferenceById(request.getNotaVentaId()));
-            }
-            if (request.getPedidoId() != null) {
-                movimiento.setPedido(pedidoRepository.getReferenceById(request.getPedidoId()));
-            }
-            movimiento.setTipo(CuentaCorriente.Tipo.valueOf(request.getTipo()));
-            movimiento.setOrigen(CuentaCorriente.Origen.valueOf(request.getOrigen()));
-            movimiento.setConcepto(request.getConcepto());
-            movimiento.setMonto(request.getMonto());
-            movimiento.setFecha(request.getFecha() != null ? request.getFecha() : LocalDate.now());
-            movimiento.setFechaVencimiento(request.getFechaVencimiento());
-            movimiento.setReferencia(request.getReferencia());
-            movimiento.setDocumentoRef(request.getDocumentoRef());
-            movimiento.setObservaciones(request.getObservaciones());
-            movimiento.setUsuario(usuario);
-
-            CuentaCorriente guardado = cuentaCorrienteRepository.save(movimiento);
-            return ResponseEntity.status(HttpStatus.CREATED).body(MovimientoResponseDTO.from(guardado));
-
-        } catch (NoAutenticadoException e) {
-            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
-                    .body(Map.of("error", e.getMessage()));
+            return Enum.valueOf(tipo, valor);
         } catch (IllegalArgumentException e) {
-            return ResponseEntity.badRequest()
-                    .body(Map.of("error", "Tipo u origen inválido: " + e.getMessage()));
-        } catch (Exception e) {
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                    .body(Map.of("error", e.getMessage()));
+            throw new ReglaNegocioException("Valor inválido para '" + campo + "': " + valor
+                    + ". Valores permitidos: " + Arrays.toString(tipo.getEnumConstants()));
         }
     }
 }

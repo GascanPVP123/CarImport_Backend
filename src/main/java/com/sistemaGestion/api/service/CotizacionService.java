@@ -1,6 +1,8 @@
 package com.sistemaGestion.api.service;
 
 import com.sistemaGestion.api.dto.CotizacionRequest;
+import com.sistemaGestion.api.exception.ConflictoException;
+import com.sistemaGestion.api.exception.RecursoNoEncontradoException;
 import com.sistemaGestion.api.model.*;
 import com.sistemaGestion.api.repository.*;
 import lombok.RequiredArgsConstructor;
@@ -27,16 +29,16 @@ public class CotizacionService {
 
     public Cotizacion obtener(Long id) {
         return cotizacionRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Cotización no encontrada"));
+                .orElseThrow(() -> new RecursoNoEncontradoException("Cotización no encontrada con ID: " + id));
     }
 
     @Transactional
     public Cotizacion crear(CotizacionRequest request, String username) {
         Cliente cliente = clienteRepository.findById(request.getClienteId())
-                .orElseThrow(() -> new RuntimeException("Cliente no encontrado"));
+                .orElseThrow(() -> new RecursoNoEncontradoException("Cliente no encontrado con ID: " + request.getClienteId()));
 
         Usuario usuario = usuarioRepository.findByUsername(username)
-                .orElseThrow(() -> new RuntimeException("Usuario no encontrado"));
+                .orElseThrow(() -> new RecursoNoEncontradoException("Usuario no encontrado: " + username));
 
         Cotizacion cotizacion = new Cotizacion();
         cotizacion.setCliente(cliente);
@@ -46,14 +48,14 @@ public class CotizacionService {
         cotizacion.setCondicionPago(request.getCondicionPago());
         cotizacion.setMoneda(request.getMoneda());
         cotizacion.setObservaciones(request.getObservaciones());
-        cotizacion.setEstado("BORRADOR");
+        cotizacion.setEstado(EstadoCotizacion.BORRADOR);
 
         BigDecimal subtotal = BigDecimal.ZERO;
         BigDecimal totalDescuento = BigDecimal.ZERO;
 
         for (CotizacionRequest.DetalleRequest det : request.getDetalles()) {
             Producto producto = productoRepository.findById(det.getProductoId())
-                    .orElseThrow(() -> new RuntimeException("Producto no encontrado"));
+                    .orElseThrow(() -> new RecursoNoEncontradoException("Producto no encontrado con ID: " + det.getProductoId()));
 
             DetalleCotizacion detalle = new DetalleCotizacion();
             detalle.setCotizacion(cotizacion);
@@ -103,7 +105,7 @@ public class CotizacionService {
 
         for (CotizacionRequest.DetalleRequest det : request.getDetalles()) {
             Producto producto = productoRepository.findById(det.getProductoId())
-                    .orElseThrow(() -> new RuntimeException("Producto no encontrado"));
+                    .orElseThrow(() -> new RecursoNoEncontradoException("Producto no encontrado con ID: " + det.getProductoId()));
 
             DetalleCotizacion detalle = new DetalleCotizacion();
             detalle.setCotizacion(cotizacion);
@@ -135,8 +137,16 @@ public class CotizacionService {
     }
 
     @Transactional
-    public Cotizacion cambiarEstado(Long id, String nuevoEstado) {
+    public Cotizacion cambiarEstado(Long id, EstadoCotizacion nuevoEstado) {
         Cotizacion cotizacion = obtener(id);
+        EstadoCotizacion actual = cotizacion.getEstado();
+        if (actual == nuevoEstado) {
+            return cotizacion;
+        }
+        if (actual == null || !actual.puedeCambiarA(nuevoEstado)) {
+            throw new ConflictoException("No se puede pasar una cotización de " + actual + " a " + nuevoEstado
+                    + ". Transiciones permitidas: " + (actual == null ? "[]" : actual.siguientes()));
+        }
         cotizacion.setEstado(nuevoEstado);
         return cotizacionRepository.save(cotizacion);
     }
@@ -159,7 +169,7 @@ public class CotizacionService {
         duplicada.setCondicionPago(original.getCondicionPago());
         duplicada.setMoneda(original.getMoneda());
         duplicada.setObservaciones(original.getObservaciones());
-        duplicada.setEstado("BORRADOR");
+        duplicada.setEstado(EstadoCotizacion.BORRADOR);
 
         for (DetalleCotizacion det : original.getDetalles()) {
             DetalleCotizacion nuevoDetalle = new DetalleCotizacion();
@@ -188,8 +198,8 @@ public class CotizacionService {
     @Transactional
     public void eliminar(Long id) {
         Cotizacion cotizacion = obtener(id);
-        if (!cotizacion.getEstado().equals("BORRADOR")) {
-            throw new RuntimeException("Solo se pueden eliminar cotizaciones en estado BORRADOR");
+        if (cotizacion.getEstado() != EstadoCotizacion.BORRADOR) {
+            throw new ConflictoException("Solo se pueden eliminar cotizaciones en estado BORRADOR");
         }
         cotizacionRepository.deleteById(id);
     }

@@ -5,6 +5,7 @@ import com.sistemaGestion.api.exception.ConflictoException;
 import com.sistemaGestion.api.exception.RecursoNoEncontradoException;
 import com.sistemaGestion.api.exception.ReglaNegocioException;
 import com.sistemaGestion.api.model.Cotizacion;
+import com.sistemaGestion.api.model.EstadoCotizacion;
 import com.sistemaGestion.api.model.Pedido;
 import com.sistemaGestion.api.model.Pedido.EstadoPedido;
 import com.sistemaGestion.api.repository.CotizacionRepository;
@@ -24,8 +25,6 @@ import java.util.Set;
 @Service
 @RequiredArgsConstructor
 public class PedidoService {
-
-    static final String ESTADO_COTIZACION_APROBADA = "APROBADA";
 
     /** Transiciones de estado permitidas. ENTREGADO y ANULADO son finales. */
     private static final Map<EstadoPedido, Set<EstadoPedido>> TRANSICIONES = Map.of(
@@ -72,7 +71,7 @@ public class PedidoService {
         Cotizacion cotizacion = cotizacionRepository.findById(cotizacionId)
                 .orElseThrow(() -> new RecursoNoEncontradoException("Cotización no encontrada con ID: " + cotizacionId));
 
-        if (!ESTADO_COTIZACION_APROBADA.equals(cotizacion.getEstado())) {
+        if (cotizacion.getEstado() != EstadoCotizacion.APROBADA) {
             throw new ReglaNegocioException("Solo se pueden convertir cotizaciones APROBADAS (estado actual: "
                     + cotizacion.getEstado() + ")");
         }

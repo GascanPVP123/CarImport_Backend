@@ -59,8 +59,9 @@ public class Cotizacion {
     @Column(nullable = false, precision = 10, scale = 2)
     private BigDecimal total = BigDecimal.ZERO;
 
+    @Enumerated(EnumType.STRING)
     @Column(length = 20)
-    private String estado = "BORRADOR";
+    private EstadoCotizacion estado = EstadoCotizacion.BORRADOR;
 
     @Column(columnDefinition = "TEXT")
     private String observaciones;

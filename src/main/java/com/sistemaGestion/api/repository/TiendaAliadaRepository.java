@@ -9,4 +9,5 @@ import java.util.List;
 public interface TiendaAliadaRepository extends JpaRepository<TiendaAliada, Long> {
     List<TiendaAliada> findByActivoTrue();
     boolean existsByRuc(String ruc);
+    boolean existsByRucAndIdNot(String ruc, Long id);
 }

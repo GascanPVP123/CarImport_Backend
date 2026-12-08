@@ -63,7 +63,7 @@ class PedidoServiceTest {
         cotizacion.setId(10L);
         cotizacion.setNumero("COT-000010");
         cotizacion.setCliente(cliente);
-        cotizacion.setEstado("APROBADA");
+        cotizacion.setEstado(EstadoCotizacion.APROBADA);
         cotizacion.setCondicionPago("CREDITO");
         cotizacion.setMoneda("SOLES");
         cotizacion.setTotal(new BigDecimal("1500.00"));
@@ -106,7 +106,7 @@ class PedidoServiceTest {
 
     @Test
     void rechazaCotizacionNoAprobada() {
-        cotizacion.setEstado("BORRADOR");
+        cotizacion.setEstado(EstadoCotizacion.BORRADOR);
         assertThatThrownBy(() -> service.crearDesdeCotizacion(10L))
                 .isInstanceOf(ReglaNegocioException.class)
                 .hasMessageContaining("APROBADAS");
